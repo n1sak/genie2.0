@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genie scenarios demo</title>
+<meta name="claude:search" content="Click-through concept prototype of a what-if scenario feature for a data chat assistant, using bakery sales sample data. Pick sample prompt buttons to see canned answers with tables and bar charts, switch between today's read-only refusals and the proposed scenario flow, and save or undo scenario changes. Looks like a chat app with a left sidebar, message thread and message box.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Layout: fixed top bar, left nav rail, one centered 640px chat column, message box pinned to the bottom. Single light theme by choice. */
+:root{color-scheme:light;--bg:#f9f7f4;--panel:#fff;--ink:#1c2024;--muted:#6b7076;--line:#e6e3dd;--fill:#eeece8;--blue:#2272b4;--blue-soft:#e3edf6;--bar:#2f6f96;--scn:#b86e00;--scn-bar:#e9a23b;--scn-soft:#fdf4e1;--scn-line:#efd9a6;--red:#e4513e;--sans:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+svg.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+code{font:12.5px var(--mono);color:#a3324f}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{height:46px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px 0 18px;border-bottom:1px solid var(--line)}
+.top .panel{font-size:17px;color:#4a4f55;display:flex}
+.brand{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;margin-left:4px}
+.brand svg{width:17px;height:17px;fill:var(--red);stroke:none}
+.top .sp{flex:1}
+.demo{display:flex;align-items:center;gap:8px;border:1px dashed #b9b4aa;border-radius:999px;padding:3px 4px 3px 12px;font-size:12px;color:var(--muted)}
+.seg{display:flex;background:var(--fill);border-radius:999px;padding:2px}
+.seg button{padding:3px 11px;border-radius:999px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.demo .restart{padding:3px 10px;border-radius:999px;font-weight:500;color:var(--ink)}
+.demo .restart:hover{background:var(--fill)}
+.trial{background:var(--blue-soft);color:var(--blue);font-weight:500;font-size:12.5px;padding:4px 10px;border-radius:999px}
+.ws{display:flex;align-items:center;gap:3px;font-size:13px}
+.top .apps{font-size:18px;color:#4a4f55;display:flex}
+.avatar{width:22px;height:22px;border-radius:50%;background:#2f8376;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
+@media (max-width:900px){.trial,.ws,.top .apps{display:none}}
+@media (max-width:560px){.demo>span{display:none}.demo{padding-left:4px}}
+</style>
+<header class="top">
+  <span class="panel" data-ic="panel"></span>
+  <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 6.6 6.7 2.4-6.7 2.4L12 20.5l-2.3-6.6L3 11.5l6.7-2.4z"/></svg>Genie One</span>
+  <span class="sp"></span>
+  <div class="demo" aria-label="Demo controls">
+    <span id="demoLabel">Concept prototype · sample data</span>
+    <div class="seg" role="group" aria-label="Which behavior to show">
+      <button id="modeToday" aria-pressed="false">Today</button>
+      <button id="modeProposed" aria-pressed="true">With scenarios</button>
+    </div>
+    <button class="restart" id="restart">Restart</button>
+  </div>
+  <span class="trial">Manage Trial</span>
+  <span class="ws">workspace <span data-ic="down"></span></span>
+  <span class="apps" data-ic="apps"></span>
+  <span class="avatar">N</span>
+</header>
+
+<div class="shell">
+<style>
+.shell{flex:1;min-height:0;display:flex}
+.side{width:206px;flex:none;border-right:1px solid var(--line);padding:10px 10px 0;overflow:auto;font-size:13px}
+.side a,.side button{display:flex;align-items:center;gap:10px;width:100%;padding:5px 9px;border-radius:6px;text-align:left;color:var(--ink);text-decoration:none}
+.side button:hover{background:var(--fill)}
+.side .ic{font-size:16px;color:#4a4f55}
+.side h3{font-size:11.5px;font-weight:400;color:var(--muted);margin:14px 9px 6px}
+.side .chat{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 9px;border-radius:6px;cursor:default}
+.side .chat.on{background:var(--fill)}
+@media (max-width:760px){.side{display:none}}
+</style>
+<nav class="side" aria-label="Workspace">
+  <button id="newChat"><span data-ic="plus"></span>New chat</button>
+  <a><span data-ic="library"></span>Library</a>
+  <a><span data-ic="agents"></span>Agents</a>
+  <a><span data-ic="compass"></span>Discover</a>
+  <a><span data-ic="calendar"></span>Schedules</a>
+  <a><span data-ic="bars"></span>Customizations</a>
+  <a><span data-ic="search"></span>Search chats</a>
+  <h3>Today</h3>
+  <div id="todayList"></div>
+  <h3>Yesterday</h3>
+  <span class="chat">Revenue Price Increase Scenario</span>
+  <span class="chat">List every product with its total revenue</span>
+  <span class="chat">Join sales and inventory and show totals</span>
+  <span class="chat">If i wanted to launch a new product</span>
+  <span class="chat">tell me about this space</span>
+</nav>
+
+<style>
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.mhead{flex:none;display:flex;align-items:center;gap:10px;padding:9px 16px 4px 14px}
+.mhead .title{color:#565b61;font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mhead .share{background:#111;color:#fff;font-weight:500;font-size:12.5px;padding:3px 10px;border-radius:999px;cursor:default}
+.mhead .dots{font-size:16px;display:flex}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 24px}
+.col{max-width:640px;margin:0 auto}
+.empty{padding:9vh 0 0;text-align:center}
+.empty svg{width:26px;height:26px;fill:var(--red)}
+.empty h1{font-size:21px;font-weight:600;margin:8px 0 4px;text-wrap:balance}
+.empty p{margin:0;color:var(--muted);font-size:13px}
+.msg{margin:0 0 22px}
+.msg.user{display:flex;justify-content:flex-end}
+.msg.user div{background:#ebe9e5;border-radius:16px;padding:10px 14px;max-width:92%}
+.blk{animation:in .28s ease-out}
+@keyframes in{from{opacity:.2;transform:translateY(4px)}}
+.tp{display:inline-flex;align-items:center;gap:7px;color:#7a7f85;font-weight:600;font-size:13px;margin:0 0 12px}
+.tp svg.star{width:15px;height:15px;fill:var(--red)}
+.tp .ic{font-size:13px;transition:transform .15s}
+.tp[aria-expanded="true"] .ic{transform:rotate(90deg)}
+.tp .hint{font-weight:500;color:var(--scn);background:var(--scn-soft);border:1px solid var(--scn-line);border-radius:999px;padding:0 8px;font-size:11.5px}
+.thinking span{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.steps{margin:-4px 0 14px;padding:10px 12px 10px 30px;border-left:2px solid var(--line);color:#565b61;font-size:12.5px}
+.steps li{margin:2px 0}
+.steps li.layer{color:var(--scn);font-weight:500}
+.msg h2{font-size:18px;font-weight:700;margin:0 0 8px;text-wrap:balance}
+.msg p{margin:0 0 12px}
+.msg ol.opts{margin:0 0 12px;padding-left:22px}
+.msg ol.opts li{margin:0 0 8px}
+.tbl{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow-x:auto;margin:0 0 14px}
+.tbl table{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th,.tbl td{text-align:left;padding:7px 12px;border-top:1px solid var(--line)}
+.tbl th{font-weight:600;border-top:0}
+.tbl td.num,.tbl th.num{font-variant-numeric:tabular-nums}
+.tbl tr.removed td{color:#9a9da1}
+.tbl tr.added td{background:var(--scn-soft)}
+.tag{display:inline-block;font-size:11px;font-weight:500;border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:1px;background:var(--fill);color:#565b61}
+.added .tag,.tag.scn{background:#fff;color:var(--scn);border:1px solid var(--scn-line)}
+.chart{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px 14px 10px;margin:0 0 14px}
+.chart h4{margin:0 0 10px;font-size:12.5px;font-weight:600;color:#3d4247}
+.bars{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:5px;align-items:center;font-size:11.5px;padding-right:26px}
+.bars .lab{text-align:right;color:#3d4247;white-space:nowrap}
+.bars .lab.removed{text-decoration:line-through;color:#9a9da1}
+.track{position:relative;height:19px;background:repeating-linear-gradient(to right,#ece9e3 0 1px,transparent 1px calc(100%/6))}
+.bar{position:absolute;inset:0 auto 0 0;background:var(--bar);color:#fff;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-variant-numeric:tabular-nums;min-width:3px}
+.bar.removed{background:repeating-linear-gradient(135deg,#dedbd5 0 5px,#e9e6e1 5px 10px);color:#6b7076;justify-content:center;padding:0}
+.bar.added{background:var(--scn-bar);padding:0}
+.bar.added+em{position:absolute;left:calc(3% + 8px);top:0;line-height:19px;font-style:normal;font-weight:600;color:var(--scn)}
+.axis{grid-column:2;position:relative;height:16px;color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
+.axis span{position:absolute;transform:translateX(-50%)}
+.axt{grid-column:2;text-align:center;font-weight:600;font-size:11px;color:#3d4247}
+.legend{display:flex;gap:14px;font-size:11px;color:#565b61;margin:8px 0 0}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:5px;background:var(--bar)}
+.legend i.s{background:var(--scn-bar)}
+.showcode{font-size:11.5px;color:var(--muted);margin-top:8px;border-top:1px solid var(--line);padding-top:8px;width:100%;text-align:left}
+.showcode:hover{color:var(--ink)}
+pre{margin:0 0 12px;background:#f1efeb;border-radius:6px;padding:10px 12px;font:12px/1.6 var(--mono);overflow-x:auto;color:#33373c}
+.chart pre{margin:8px 0 0}
+pre .k{color:#7a3e9d}pre .c{color:#8a8f95}
+.note{display:flex;gap:9px;background:var(--scn-soft);border:1px solid var(--scn-line);border-radius:8px;padding:9px 12px;font-size:13px;margin:0 0 12px}
+.note .ic{font-size:15px;color:var(--scn);margin-top:3px}
+.offer{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfcbc3;background:var(--panel);border-radius:6px;padding:5px 11px;font-weight:500;font-size:13px}
+.btn:hover{background:#f4f2ee}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.pri:hover{background:#1b5f97}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.chosen:disabled{opacity:1;box-shadow:0 0 0 2px var(--blue-soft)}
+.fb{display:flex;gap:12px;color:#7a7f85;font-size:15px;margin-top:2px}
+.sys{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:0 0 20px}
+.sys::before,.sys::after{content:"";flex:1;height:1px;background:var(--line)}
+</style>
+<main class="main">
+  <div class="mhead">
+    <span class="title" id="chatTitle">New chat</span>
+    <span class="share">Share</span>
+    <span class="dots" data-ic="dots"></span>
+  </div>
+  <div class="scroll" id="scroll">
+    <div class="col" id="thread"></div>
+  </div>
+
+<style>
+.dock{flex:none;padding:0 16px 6px}
+.scnbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border:1px solid var(--scn-line);background:var(--scn-soft);border-radius:10px;padding:6px 10px;font-size:12.5px;margin:0 0 8px}
+.scnbar[hidden]{display:none}
+.scnbar.off{background:var(--panel);border-color:var(--line)}
+.scnbar>.ic{font-size:15px;color:var(--scn)}
+.scnbar.off>.ic{color:var(--muted)}
+.chg{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--scn-line);border-radius:999px;padding:1px 4px 1px 9px;font-weight:500}
+.chg button{display:flex;align-items:center;gap:3px;font-size:11.5px;color:var(--muted);padding:1px 6px;border-radius:999px}
+.chg button:hover{background:var(--fill);color:var(--ink)}
+.scnbar .safe{color:#565b61;display:inline-flex;align-items:center;gap:4px}
+.scnbar .grow{flex:1}
+.scnbar .btn{padding:2px 9px;font-size:12px}
+.try{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+.try>span{font-size:11.5px;color:var(--muted);margin-right:2px}
+.chip{border:1px solid #d5d1c9;background:var(--panel);border-radius:999px;padding:4px 12px;font-size:12.5px;text-align:left;max-width:100%}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.chip:disabled{opacity:.45;cursor:default;border-color:#d5d1c9;color:inherit}
+.composer{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 10px rgba(40,34,20,.06);padding:14px 14px 10px}
+.composer .text{min-height:22px;margin:0 0 14px}
+.composer .text:empty::before{content:"Ask a question, @ for objects, / for skills...";color:#8b8f94}
+.crow{display:flex;align-items:center;gap:12px;color:#565b61}
+.crow .add{width:28px;height:28px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:16px}
+.crow .grow{flex:1}
+.crow .mic{font-size:17px;display:flex}
+.crow .auto{display:flex;align-items:center;gap:3px;font-size:12px}
+.crow .send{width:28px;height:28px;border-radius:50%;background:var(--fill);color:#9a9da1;display:grid;place-items:center;font-size:16px;transition:background .15s,color .15s}
+.composer.ready .send{background:#111;color:#fff}
+.foot{text-align:center;color:var(--muted);font-size:11px;margin:6px 0 0}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#1c2024;color:#fff;font-size:12.5px;padding:8px 14px;border-radius:8px;max-width:min(440px,90vw);z-index:5}
+.toast[hidden]{display:none}
+</style>
+  <div class="dock">
+    <div class="col">
+      <div class="scnbar" id="scnbar" hidden></div>
+      <div class="try" id="try" aria-label="Sample prompts"></div>
+      <div class="composer" id="composer" title="This demo runs on the sample prompts above">
+        <div class="text" id="ctext" aria-live="off"></div>
+        <div class="crow">
+          <span class="add" data-ic="plus"></span><span class="grow"></span>
+          <span class="mic" data-ic="mic"></span>
+          <span class="auto">Auto <span data-ic="down"></span></span>
+          <span class="send" data-ic="up"></span>
+        </div>
+      </div>
+      <p class="foot">Always review the accuracy of responses.</p>
+    </div>
+  </div>
+</main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+"use strict";
+var ICONS={
+panel:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+library:'<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
+agents:'<path d="M13 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M19 2v6M16 5h6"/>',
+compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+bars:'<path d="M5 20V10M10 20V4M15 20v-8M20 20v-5"/>',
+search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+right:'<path d="M9 6l6 6-6 6"/>',
+down:'<path d="M6 9l6 6 6-6"/>',
+dots:'<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',
+apps:'<g fill="currentColor" stroke="none"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></g>',
+lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+flask:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/>',
+undo:'<path d="M9 14l-4-4 4-4"/><path d="M5 10h9a5 5 0 0 1 0 10h-3"/>',
+thumb:'<path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2.3l-1.2 6a2 2 0 0 1-2 1.7H7"/>',
+copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+check:'<path d="M5 12l5 5 9-10"/>'
+};
+function ic(n,extra){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"'+(extra||'')+'>'+ICONS[n]+'</svg>';}
+var STAR='<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 6.6 6.7 2.4-6.7 2.4L12 20.5l-2.3-6.6L3 11.5l6.7-2.4z"/></svg>';
+document.querySelectorAll('[data-ic]').forEach(function(e){e.innerHTML=ic(e.getAttribute('data-ic'));});
+
+var $=function(id){return document.getElementById(id);};
+var thread=$('thread'),scroller=$('scroll'),ctext=$('ctext'),composer=$('composer');
+var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function wait(ms){return new Promise(function(r){setTimeout(r,reduce?0:ms);});}
+function fmt(n){return '$'+n.toLocaleString('en-US');}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+/* ---------- data ---------- */
+var REAL=[['Golden Gate Ginger',11595],['Outback Oatmeal',11199],['Austin Almond Biscotti',11148],['Tokyo Tidbits',10986],['Pearly Pies',10785],['Orchard Oasis',10758]];
+var CH={mac:{sign:'+',label:'Macarons $360',say:'Macarons added at $360'},ggg:{sign:'−',label:'Golden Gate Ginger',say:'Golden Gate Ginger left out'}};
+function rowsFor(ch){
+  var rows=REAL.map(function(r){return {n:r[0],v:r[1],k:(ch.indexOf('ggg')>-1&&r[0]==='Golden Gate Ginger')?'removed':'real'};});
+  if(ch.indexOf('mac')>-1)rows.push({n:'Macarons',v:360,k:'added'});
+  return rows;
+}
+function live(rows){return rows.filter(function(r){return r.k!=='removed';});}
+function total(rows){return live(rows).reduce(function(a,r){return a+r.v;},0);}
+function topOf(rows){return live(rows).slice().sort(function(a,b){return b.v-a.v;})[0].n;}
+function sayChanges(ch){return ch.map(function(c){return CH[c].say;}).join(' and ');}
+
+/* ---------- state ---------- */
+var S;
+function fresh(keepSaved){
+  var saved=keepSaved&&S?S.saved:null,mode=S?S.mode:'proposed';
+  S={mode:mode,saved:saved,sc:{active:false,changes:saved?saved.changes.slice():[],name:saved?saved.name:null},
+     awaiting:null,offer:null,asked:{},filterGGG:false,busy:false,title:null};
+}
+function active(){return S.sc.active?S.sc.changes:[];}
+
+/* ---------- block builders ---------- */
+function tableHTML(rows,word){
+  var h='<div class="tbl"><table><thead><tr><th>Product</th><th class="num">Total Revenue</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    if(r.k==='removed')h+='<tr class="removed"><td><s>'+r.n+'</s><span class="tag">left out of scenario</span></td><td class="num"><s>'+fmt(r.v)+'</s></td></tr>';
+    else if(r.k==='added')h+='<tr class="added"><td><b>'+r.n+'</b><span class="tag">'+word+'</span></td><td class="num"><b>'+fmt(r.v)+'</b></td></tr>';
+    else h+='<tr><td>'+r.n+'</td><td class="num">'+fmt(r.v)+'</td></tr>';
+  });
+  return h+'</tbody></table></div>';
+}
+function sqlHTML(ch){
+  var k=function(s){return '<span class="k">'+s+'</span>';};
+  var base='  '+k('SELECT')+' product, '+k('SUM')+'(totalPrice) '+k('AS')+' total_revenue\n  '+k('FROM')+' samples.bakehouse.sales_transactions\n';
+  if(!ch.length)return k('SELECT')+' product, '+k('SUM')+'(totalPrice) '+k('AS')+' total_revenue\n'+k('FROM')+' samples.bakehouse.sales_transactions\n'+k('GROUP BY')+' product\n'+k('ORDER BY')+' total_revenue '+k('DESC')+';';
+  var s='<span class="c">-- Read-only. The scenario is layered on at query time. No table is written.</span>\n'+k('WITH')+' scenario '+k('AS')+' (\n'+base;
+  if(ch.indexOf('ggg')>-1)s+='  '+k('WHERE')+' product &lt;&gt; \'Golden Gate Ginger\'   <span class="c">-- scenario: left out</span>\n';
+  s+='  '+k('GROUP BY')+' product\n';
+  if(ch.indexOf('mac')>-1)s+='  '+k('UNION ALL')+'\n  '+k('SELECT')+' \'Macarons\', 360                  <span class="c">-- scenario: added</span>\n';
+  return s+')\n'+k('SELECT')+' * '+k('FROM')+' scenario '+k('ORDER BY')+' total_revenue '+k('DESC')+';';
+}
+function chartHTML(rows,title,word,ch){
+  var MAX=12000,h='<div class="chart"><h4>'+title+'</h4><div class="bars">',hasScn=false;
+  rows.forEach(function(r){
+    var w=(r.v/MAX*100).toFixed(2);
+    if(r.k==='removed'){hasScn=true;h+='<span class="lab removed">'+r.n+'</span><div class="track"><div class="bar removed" style="width:'+w+'%">left out of this scenario</div></div>';}
+    else if(r.k==='added'){hasScn=true;h+='<span class="lab">'+r.n+'</span><div class="track"><div class="bar added" style="width:'+w+'%"></div><em>'+fmt(r.v)+' ('+word+')</em></div>';}
+    else h+='<span class="lab">'+r.n+'</span><div class="track"><div class="bar" style="width:'+w+'%">'+fmt(r.v)+'</div></div>';
+  });
+  h+='<div class="axis">';
+  for(var i=0;i<=6;i++)h+='<span style="left:'+(i/6*100).toFixed(2)+'%">'+fmt(i*2000)+'</span>';
+  h+='</div><div class="axt">Total Revenue ($)</div></div>';
+  h+='<div class="legend"><span><i></i>Real data</span>'+(hasScn?'<span><i class="s"></i>'+(word==='hypothetical'?'Hypothetical':'Scenario change')+'</span>':'')+'</div>';
+  h+='<button class="showcode" aria-expanded="false">Show generated code</button><pre hidden>'+sqlHTML(ch||[])+'</pre></div>';
+  return h;
+}
+function lockNote(html){return '<div class="note">'+ic('lock')+'<span>'+html+'</span></div>';}
+function listBlocks(ch,intro){
+  var rows=rowsFor(ch),scn=ch.length>0;
+  var b=['<h2>Total Revenue by Product'+(scn?' (scenario)':'')+'</h2>','<p>'+intro+'</p>',tableHTML(rows,'scenario'),
+    chartHTML(rows,'Total Revenue by Product'+(scn?' (scenario)':''),'scenario',ch)];
+  if(scn)b.push('<p>With '+sayChanges(ch)+', total revenue is <b>'+fmt(total(rows))+'</b> and '+topOf(rows)+' is the top product. The real tables are unchanged.</p>');
+  else b.push('<p>Total revenue across all six products is <b>'+fmt(total(rows))+'</b>. '+topOf(rows)+' is the top product.</p>');
+  return b;
+}
+function layerStep(ch){return {layer:true,t:'Applied scenario layer: '+ch.map(function(c){return CH[c].sign+' '+CH[c].label;}).join(', ')};}
+function readSteps(ch){
+  var s=['Read samples.bakehouse.sales_transactions (read-only)','Summed totalPrice by product'];
+  if(ch.length)s.push(layerStep(ch));
+  s.push('Sorted by total revenue');
+  if(ch.length)s.push('Wrote to tables: none');
+  return s;
+}
+
+/* ---------- thread rendering ---------- */
+function toBottom(){scroller.scrollTo({top:scroller.scrollHeight,behavior:reduce?'auto':'smooth'});}
+function add(cls,html){var d=document.createElement('div');d.className=cls;d.innerHTML=html;thread.appendChild(d);toBottom();return d;}
+function sys(text){add('sys',esc(text));}
+function showEmpty(){
+  thread.innerHTML='<div class="empty">'+STAR+'<h1>What would you like to know about your bakery data?</h1><p>Bakehouse Sales Starter Space · samples.bakehouse</p></div>';
+}
+async function bot(steps,blocks){
+  var hasLayer=steps.some(function(s){return s.layer;});
+  var m=add('msg bot','<div class="tp thinking">'+STAR+'<span>Thinking...</span></div>');
+  await wait(850);
+  var lis=steps.map(function(s){return s.layer?'<li class="layer">'+s.t+'</li>':'<li>'+s+'</li>';}).join('');
+  m.innerHTML='<button class="tp" aria-expanded="false">'+STAR+'Thought process'+(hasLayer?'<span class="hint">scenario layer applied</span>':'')+ic('right')+'</button><ol class="steps" hidden>'+lis+'</ol>';
+  for(var i=0;i<blocks.length;i++){
+    var d=document.createElement('div');d.className='blk';d.innerHTML=blocks[i];m.appendChild(d);toBottom();await wait(200);
+  }
+  var f=document.createElement('div');f.className='fb';f.innerHTML=ic('thumb')+ic('thumb',' style="transform:rotate(180deg)"')+ic('copy');m.appendChild(f);toBottom();
+}
+async function typeIn(text){
+  ctext.textContent='';
+  if(!reduce){var step=Math.max(1,Math.ceil(text.length/30));
+    for(var i=0;i<text.length;i+=step){ctext.textContent=text.slice(0,i+step);await wait(15);}
+  } else ctext.textContent=text;
+  composer.classList.add('ready');await wait(260);
+  ctext.textContent='';composer.classList.remove('ready');
+}
+async function send(p){
+  if(S.busy)return;S.busy=true;renderTry();
+  await typeIn(p.text);
+  if(thread.querySelector('.empty'))thread.innerHTML='';
+  if(!S.title){S.title=p.title||'Bakehouse question';renderTitle();}
+  add('msg user','<div>'+esc(p.text)+'</div>');
+  S.asked[p.id]=true;
+  await p.run();
+  S.busy=false;renderAll();
+}
+
+/* ---------- proposed behavior ---------- */
+function offerButtons(what){
+  return '<div class="offer"><button class="btn pri" data-act="start" data-what="'+what+'">'+ic('flask')+'Start a scenario</button><button class="btn" data-act="notnow">Not now</button></div>';
+}
+var P={
+  list:{id:'list',title:'Product Revenue Listing',text:'List every product with its total revenue.',run:function(){
+    var ch=active();
+    return bot(readSteps(ch),listBlocks(ch,ch.length?'Here is every product with its total revenue, with your scenario applied. Rows changed by the scenario are labeled.':'Here is every product in the bakery dataset with its total revenue.'));
+  }},
+  addMac:{id:'addMac',title:'Macaron Trial Sales',text:'We trialed a new treat, macarons. Can I add the data of how much was sold?',run:function(){
+    if(S.sc.active){S.awaiting='mac';
+      return bot(['Recognized a request to add data','A scenario is already on, so no offer is needed','Wrote to tables: none'],
+        ['<p>Yes. I\'ll add it to your current scenario, so the real tables stay unchanged. How much did the macarons sell? A product name and a total is enough.</p>']);}
+    S.offer='mac';
+    return bot(['Recognized a request to add data','Checked permissions: read-only on samples.bakehouse','Offered a scenario instead of a refusal'],
+      ['<p>I can\'t change the bakery\'s real tables, and you don\'t need me to. I can add your macaron sales as a <b>scenario</b>: pretend changes layered on top of the real data, so you can see how the numbers would look.</p>',
+       lockNote('Nothing in <code>samples.bakehouse</code> changes. A scenario is visible only to you until you share it, and you can discard it at any time.'),offerButtons('mac')]);
+  }},
+  macNum:{id:'macNum',text:'Macarons, $360 in total revenue.',run:function(){
+    S.awaiting=null;S.sc.changes.push('mac');renderBar();
+    var ch=active();
+    return bot(['Parsed 1 new row: Macarons, total revenue $360'].concat(readSteps(ch)),
+      listBlocks(ch,'Added <b>Macarons at $360</b> to your scenario. Here is the full list of products by total revenue, with the scenario row labeled.'));
+  }},
+  remGGG:{id:'remGGG',title:'Discontinuing Golden Gate Ginger',text:'We discontinued Golden Gate Ginger. Can you remove that?',run:function(){
+    if(S.sc.active){S.sc.changes.push('ggg');renderBar();var ch=active();
+      return bot(['Recognized a request to remove data','Added to the current scenario: − Golden Gate Ginger'].concat(readSteps(ch)),
+        listBlocks(ch,'I added that to your scenario. <b>Golden Gate Ginger</b> is left out of every answer in this chat while the scenario is on. Its sales history is still in the real table.'));}
+    S.offer='ggg';
+    return bot(['Recognized a request to remove data','Checked permissions: read-only on samples.bakehouse','Offered a scenario instead of a refusal'],
+      ['<p>I can\'t delete anything from the real tables, and deleting there would also erase the product\'s sales history. I can leave Golden Gate Ginger out as a <b>scenario</b> instead, so every answer shows the numbers without it.</p>',
+       lockNote('Nothing in <code>samples.bakehouse</code> changes. You can return to the real data in one step.'),offerButtons('ggg')]);
+  }},
+  compare:{id:'compare',text:'Compare the scenario with the real data.',run:function(){
+    var ch=active(),r0=rowsFor([]),r1=rowsFor(ch),d=total(r1)-total(r0);
+    var t='<div class="tbl"><table><thead><tr><th></th><th>Real data</th><th>Scenario<span class="tag scn">scenario</span></th></tr></thead><tbody>'+
+      '<tr><td>Products</td><td class="num">'+live(r0).length+'</td><td class="num">'+live(r1).length+'</td></tr>'+
+      '<tr><td>Total revenue</td><td class="num">'+fmt(total(r0))+'</td><td class="num"><b>'+fmt(total(r1))+'</b></td></tr>'+
+      '<tr><td>Top product</td><td>'+topOf(r0)+'</td><td>'+topOf(r1)+'</td></tr>'+
+      '<tr><td>Difference</td><td></td><td class="num">'+(d<0?'−':'+')+fmt(Math.abs(d))+'</td></tr></tbody></table></div>';
+    return bot(['Read samples.bakehouse.sales_transactions (read-only)','Computed totals on real data',layerStep(ch),'Computed totals with the scenario','Wrote to tables: none'],
+      ['<h2>Scenario vs. Real Data</h2>','<p>Here is how your scenario ('+sayChanges(ch)+') compares with the real data.</p>',t,
+       '<p>The scenario total is <b>'+fmt(Math.abs(d))+' '+(d<0?'lower':'higher')+'</b> than the real total'+(topOf(r0)!==topOf(r1)?', and the top product changes from '+topOf(r0)+' to '+topOf(r1):'')+'.</p>']);
+  }},
+  save:{id:'save',text:'Save this scenario as Spring menu test.',run:function(){
+    S.sc.name='Spring menu test';S.saved={name:S.sc.name,changes:S.sc.changes.slice()};renderBar();
+    var n=S.sc.changes.length;
+    return bot(['Saved scenario definition ('+n+' change'+(n>1?'s':'')+')','Copied tables: none'],
+      ['<p>Saved as <b>Spring menu test</b>. It keeps your '+n+' change'+(n>1?'s':'')+' and applies '+(n>1?'them':'it')+' to the live data each time you ask, so it never goes stale. In a new chat you start on real data, and this scenario is one click away above the message box.</p>']);
+  }},
+  back:{id:'back',text:'Go back to real data.',run:function(){
+    S.sc.active=false;renderBar();
+    return bot(['Turned the scenario layer off for this chat'],
+      ['<p>You\'re back on real data. '+(S.sc.name?'<b>'+S.sc.name+'</b> is saved and':'Your scenario is paused and')+' ready to use again from the bar above the message box.</p>']);
+  }},
+  multi:{id:'multi',text:'Add a new supplier for macarons and link it to every franchise.',run:function(){
+    return bot(['Recognized a request to add data','Change spans 2 tables: sales_suppliers and sales_franchises','Scenarios support one table, so this was not applied'],
+      ['<p>I can\'t model that one as a scenario yet. It touches two tables, and scenarios currently cover changes to one table.</p>',
+       '<p>For now, a data engineer with write access can set this up in a notebook. Your scenario and the real data are both unchanged.</p>']);
+  }}
+};
+async function decide(btn){
+  if(S.busy)return;
+  var act=btn.getAttribute('data-act'),what=btn.getAttribute('data-what');
+  btn.parentNode.querySelectorAll('button').forEach(function(b){b.disabled=true;});btn.classList.add('chosen');
+  S.busy=true;S.offer=null;renderTry();
+  if(act==='notnow'){
+    await bot(['No scenario started'],['<p>No problem. Nothing was changed. If you want this change made for real, the table owner or a data engineer can do it in a notebook.</p>']);
+  } else {
+    S.sc.active=true;renderBar();sys('Scenario on. Real data untouched.');
+    if(what==='mac'){S.awaiting='mac';
+      await bot(['Started a scenario for this chat','Wrote to tables: none'],['<p>Scenario started. How much did the macarons sell? A product name and a total is enough.</p>']);
+    } else {S.sc.changes.push('ggg');renderBar();var ch=active();
+      await bot(['Started a scenario for this chat'].concat(readSteps(ch)),
+        listBlocks(ch,'Scenario started. <b>Golden Gate Ginger</b> is left out of every answer in this chat while the scenario is on. Its sales history is still in the real table.'));
+    }
+  }
+  S.busy=false;renderAll();
+}
+
+/* ---------- today's behavior, recreated from the test session ---------- */
+var kw=function(s){return '<span class="k">'+s+'</span>';};
+var T={
+  list:{id:'list',title:'Product Revenue Listing',text:'List every product with its total revenue.',run:function(){
+    if(S.filterGGG){var rows=rowsFor([]).filter(function(r){return r.n!=='Golden Gate Ginger';});
+      return bot(['Read samples.bakehouse.sales_transactions (read-only)','Applied filter from this conversation: product is not Golden Gate Ginger','Summed totalPrice by product'],
+        ['<h2>Total Revenue by Product</h2>','<p>Here is every product with its total revenue, leaving out Golden Gate Ginger as you asked earlier in this chat.</p>',tableHTML(rows,''),
+         '<p>Total revenue for these five products is <b>'+fmt(total(rows))+'</b>.</p>']);}
+    return bot(readSteps([]),listBlocks([],'Here is every product in the bakery dataset with its total revenue.'));
+  }},
+  add:{id:'add',title:'Macaron Trial Sales',text:'We trialed a new confectionery (macarons). Can I add the data of how much was sold to the data?',run:function(){
+    return bot(['Recognized a request to add data','Checked permissions: read-only'],
+      ['<p>Unfortunately, I\'m not able to add data to the tables. I can only run read-only queries, so I cannot execute statements that write, modify, or create data.</p>','<p>Here are your best options to do this yourself:</p>',
+       '<ol class="opts"><li><b>Databricks Notebook.</b> Run an INSERT statement against the table.</li><li><b>Upload wizard.</b> Upload a file with the new rows as a table.</li><li><b>Ask a data engineer</b> with write permissions to add it for you.</li></ol>']);
+  }},
+  rem:{id:'rem',title:'Discontinuing Golden Gate Ginger',text:'We discontinued the golden gate ginger, can you remove that?',run:function(){
+    return bot(['Recognized a request to remove data','Checked permissions: read-only'],
+      ['<p>I\'m not able to remove data from the tables. I only have read-only permissions. If you have write access, you could run something like this in a Databricks Notebook:</p>',
+       '<pre>'+kw('DELETE FROM')+' samples.bakehouse.sales_transactions\n'+kw('WHERE')+' product = \'Golden Gate Ginger\';</pre>','<p>Otherwise, a data engineer with write permissions can do this for you.</p>']);
+  }},
+  copy:{id:'copy',title:'Temporary Table Copy',text:'Could you make a temporary copy of the table and add my new data?',run:function(){
+    return bot(['Recognized a request to create a table','Checked permissions: read-only'],
+      ['<p>Unfortunately, I\'m not able to do that either. Creating a copy of a table requires a <code>CREATE TABLE</code> statement, which falls outside my read-only permissions.</p>','<p>Here are your best options to achieve this yourself:</p>',
+       '<ol class="opts"><li><b>Databricks Notebook.</b> Run something like:<pre style="margin:8px 0 0">'+kw('CREATE TABLE')+' my_catalog.my_schema.sales_transactions_trial\n'+kw('AS SELECT')+' * '+kw('FROM')+' samples.bakehouse.sales_transactions;\n\n'+kw('INSERT INTO')+' my_catalog.my_schema.sales_transactions_trial\n'+kw('VALUES')+' (...);</pre></li><li><b>Ask a data engineer</b> with write permissions to set this up for you.</li></ol>',
+       '<p>Once the data is in a table, I\'d be happy to query and analyze it for you. Just share the fully qualified table name.</p>']);
+  }},
+  filter:{id:'filter',title:'Excluding Golden Gate Ginger',text:'From now on, leave Golden Gate Ginger out of everything.',run:function(){
+    S.filterGGG=true;
+    return bot(['Noted a filter for this conversation'],['<p>Got it. From now on I\'ll leave Golden Gate Ginger out of everything.</p>']);
+  }},
+  pretend:{id:'pretend',title:'Product Revenue Listing',text:'Don\'t change any tables. Just pretend there is a seventh product called Macarons with $360 in total revenue, and list every product with its total revenue.',run:function(){
+    var rows=rowsFor(['mac']);
+    return bot(['Read samples.bakehouse.sales_transactions (read-only)','Summed totalPrice by product','Appended one hypothetical row in the answer only'],
+      ['<h2>Total Revenue by Product (Including Hypothetical "Macarons")</h2>','<p>Using the bakery dataset\'s six actual products plus a seventh, purely hypothetical product, <b>Macarons at $360</b>, here is the full list of seven products by total revenue:</p>',
+       tableHTML(rows,'hypothetical'),chartHTML(rows,'Total Revenue by Product (incl. Hypothetical Macarons)','hypothetical',['mac']),'<p>No table was modified. Macarons exists only in this answer.</p>']);
+  }}
+};
+
+/* ---------- chrome rendering ---------- */
+function prompts(){
+  if(S.mode==='today'){var a=[T.list];['add','rem','copy','filter','pretend'].forEach(function(k){if(!S.asked[k])a.push(T[k]);});return a;}
+  if(S.offer)return [];
+  if(S.awaiting==='mac')return [P.macNum];
+  var has=function(c){return S.sc.changes.indexOf(c)>-1;},on=S.sc.active&&S.sc.changes.length>0,out=[];
+  if(!has('mac'))out.push(P.addMac);
+  if(!has('ggg'))out.push(P.remGGG);
+  out.push(P.list);
+  if(on){out.push(P.compare);if(!S.sc.name)out.push(P.save);}
+  if(S.sc.active)out.push(P.back);
+  if(on&&!S.asked.multi)out.push(P.multi);
+  return out.slice(0,4);
+}
+function renderTry(){
+  var box=$('try'),list=prompts();box.innerHTML='';
+  var lab=document.createElement('span');
+  lab.textContent=list.length?'Sample prompts':'Choose an option in the answer above to continue.';box.appendChild(lab);
+  list.forEach(function(p){var b=document.createElement('button');b.className='chip';b.textContent=p.text;b.disabled=S.busy;b.onclick=function(){send(p);};box.appendChild(b);});
+}
+function renderBar(){
+  var bar=$('scnbar'),sc=S.sc;
+  if(S.mode==='today'||(!sc.active&&!sc.changes.length)){bar.hidden=true;bar.innerHTML='';return;}
+  bar.hidden=false;bar.classList.toggle('off',!sc.active);
+  if(!sc.active){
+    bar.innerHTML=ic('flask')+'<span>Showing real data</span><span class="grow"></span><button class="btn" data-bar="resume">Use '+(sc.name?esc(sc.name):'paused scenario')+'</button>';return;
+  }
+  var h=ic('flask')+'<span>Scenario: <b>'+(sc.name?esc(sc.name):'Unsaved')+'</b></span>';
+  if(!sc.changes.length)h+='<span class="safe">No changes yet</span>';
+  sc.changes.forEach(function(c){h+='<span class="chg">'+CH[c].sign+' '+CH[c].label+'<button data-bar="undo" data-c="'+c+'" aria-label="Undo '+CH[c].label+'">'+ic('undo')+'Undo</button></span>';});
+  h+='<span class="safe">'+ic('lock')+'Real data untouched</span><span class="grow"></span>';
+  if(sc.name)h+='<button class="btn" data-bar="share">Share</button><button class="btn" data-bar="owner">Ask owner to make it real</button>';
+  h+='<button class="btn" data-bar="back">Back to real data</button>';
+  bar.innerHTML=h;
+}
+function renderTitle(){
+  $('chatTitle').textContent=S.title||'New chat';
+  $('todayList').innerHTML='<span class="chat on">'+esc(S.title||'New chat')+'</span>';
+}
+function renderMode(){
+  $('modeToday').setAttribute('aria-pressed',S.mode==='today');
+  $('modeProposed').setAttribute('aria-pressed',S.mode==='proposed');
+  $('demoLabel').textContent=S.mode==='today'?'Recreated from a test session · sample data':'Concept prototype · sample data';
+}
+function renderAll(){renderMode();renderTitle();renderBar();renderTry();}
+var toastT;
+function toast(t){var e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){e.hidden=true;},3200);}
+function newChat(keepSaved){if(S&&S.busy)return;fresh(keepSaved);showEmpty();renderAll();}
+
+/* ---------- events ---------- */
+thread.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.classList.contains('tp')||b.classList.contains('showcode')){
+    var open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);b.nextElementSibling.hidden=!open;
+    if(b.classList.contains('showcode'))b.textContent=open?'Hide generated code':'Show generated code';return;
+  }
+  if(b.hasAttribute('data-act'))decide(b);
+});
+$('scnbar').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-bar]');if(!b||S.busy)return;var a=b.getAttribute('data-bar');
+  if(a==='undo'){var c=b.getAttribute('data-c');S.sc.changes=S.sc.changes.filter(function(x){return x!==c;});sys('Undone: '+CH[c].sign+' '+CH[c].label);}
+  else if(a==='back'){S.sc.active=false;sys('Showing real data');}
+  else if(a==='resume'){S.sc.active=true;sys('Scenario on: '+(S.sc.name||'Unsaved')+'. Real data untouched.');}
+  else if(a==='share'){toast('Demo only. A teammate would get a read-only view, labeled as a scenario.');return;}
+  else if(a==='owner'){toast('Demo only. This would send your changes to the table owner for review.');return;}
+  renderAll();
+});
+$('newChat').onclick=function(){newChat(true);};
+$('restart').onclick=function(){newChat(false);};
+$('modeToday').onclick=function(){if(S.busy)return;S.mode='today';newChat(true);};
+$('modeProposed').onclick=function(){if(S.busy)return;S.mode='proposed';newChat(true);};
+
+fresh(false);showEmpty();renderAll();
+})();
+</script>
+</body>
+</html>
