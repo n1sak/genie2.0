@@ -51,6 +51,7 @@ code{font:12.5px var(--mono);color:#a3324f}
       <button id="modeToday" aria-pressed="false">Today</button>
       <button id="modeProposed" aria-pressed="true">With scenarios</button>
     </div>
+    <button class="restart" id="tourBtn">Tour</button>
     <button class="restart" id="restart">Restart</button>
   </div>
   <span class="trial">Manage Trial</span>
@@ -224,6 +225,35 @@ pre .k{color:#7a3e9d}pre .c{color:#8a8f95}
 </main>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+
+<style>
+.tour-target{outline:2px solid var(--blue);outline-offset:3px;animation:ring 1.3s ease-in-out infinite}
+@keyframes ring{50%{outline-offset:6px;outline-color:#7fb2dc}}
+.touring .chip:not(.tour-target){opacity:.4;pointer-events:none}
+.touring .seg button:not(.tour-target),.touring #restart,.touring #tourBtn,.touring #newChat,.touring #scnbar button,.touring [data-act]:not(.tour-target){pointer-events:none}
+.coach{position:fixed;z-index:6;width:270px;background:var(--blue);color:#fff;border-radius:12px;padding:12px 14px 10px;box-shadow:0 8px 24px rgba(20,40,60,.25);font-size:13px;animation:bob 1.3s ease-in-out infinite}
+.coach[hidden]{display:none}
+.coach:hover{animation-play-state:paused}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.coach.below{animation-name:bobd}
+@keyframes bobd{50%{transform:translateY(5px)}}
+.coach .tag{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+.coach .click{font-size:16px;font-weight:700;margin:2px 0}
+.coach p{margin:2px 0 8px}
+.coach .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.coach .skip{font-size:11.5px;text-decoration:underline;opacity:.85}
+.coach .next{background:#fff;color:var(--blue);font-weight:600;border-radius:6px;padding:4px 12px}
+.coach i{position:absolute;bottom:-6px;width:14px;height:14px;background:var(--blue);transform:rotate(45deg);border-radius:2px}
+.coach.below i{bottom:auto;top:-6px}
+.tcard{position:fixed;inset:0;z-index:7;background:rgba(28,32,36,.32);display:grid;place-items:center;padding:16px}
+.tcard[hidden]{display:none}
+.tcard>div{background:var(--panel);border-radius:16px;padding:24px 24px 20px;max-width:420px;box-shadow:0 12px 40px rgba(20,30,40,.25)}
+.tcard h2{margin:0 0 8px;font-size:20px;text-wrap:balance}
+.tcard p{margin:0 0 16px;color:#3d4247}
+.tcard .row{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<div class="coach" id="coach" hidden></div>
+<div class="tcard" id="tcard" hidden></div>
 
 <script>
 (function(){
@@ -509,7 +539,8 @@ function renderTry(){
   var box=$('try'),list=prompts();box.innerHTML='';
   var lab=document.createElement('span');
   lab.textContent=list.length?'Sample prompts':'Choose an option in the answer above to continue.';box.appendChild(lab);
-  list.forEach(function(p){var b=document.createElement('button');b.className='chip';b.textContent=p.text;b.disabled=S.busy;b.onclick=function(){send(p);};box.appendChild(b);});
+  list.forEach(function(p){var b=document.createElement('button');b.className='chip';b.setAttribute('data-id',p.id);b.textContent=p.text;b.disabled=S.busy;b.onclick=function(){send(p);};box.appendChild(b);});
+  tourSync();
 }
 function renderBar(){
   var bar=$('scnbar'),sc=S.sc;
@@ -563,7 +594,66 @@ $('restart').onclick=function(){newChat(false);};
 $('modeToday').onclick=function(){if(S.busy)return;S.mode='today';newChat(true);};
 $('modeProposed').onclick=function(){if(S.busy)return;S.mode='proposed';newChat(true);};
 
-fresh(false);showEmpty();renderAll();
+/* ---------- guided tour ---------- */
+var coach=$('coach'),tcard=$('tcard'),tour={on:false,i:0,el:null};
+function chipEl(id){return document.querySelector('.chip[data-id="'+id+'"]');}
+function lastOf(sel){var a=document.querySelectorAll(sel);return a[a.length-1]||null;}
+function hasCh(c){return S.sc.changes.indexOf(c)>-1;}
+var TOUR=[
+  {tag:'Today',text:'Ask Genie to add the sales from your macaron trial.',t:function(){return chipEl('add');},done:function(){return !!S.asked.add;}},
+  {tag:'Today',text:'Refused. Today Genie can only read data, so it sends you to a notebook or a data engineer.',pos:'below',t:function(){return lastOf('.msg.bot ol.opts');}},
+  {tag:'Now the idea',text:'Switch scenarios on, then ask the same question.',t:function(){return $('modeProposed');},done:function(){return S.mode==='proposed';}},
+  {tag:'With scenarios',text:'Ask the same thing again.',t:function(){return chipEl('addMac');},done:function(){return S.offer==='mac'||S.sc.active;}},
+  {tag:'With scenarios',text:'This time Genie offers a scenario. It is a pretend change, so nothing real is touched.',t:function(){return lastOf('[data-act="start"]');},done:function(){return S.sc.active;}},
+  {tag:'With scenarios',text:'Tell Genie how much the macarons sold.',t:function(){return chipEl('macNum');},done:function(){return hasCh('mac');}},
+  {tag:'With scenarios',text:'Macarons is in the answer, labeled as a scenario row. The real table still has six products.',pos:'below',t:function(){return lastOf('tr.added');}},
+  {tag:'With scenarios',text:'Change something else. Take a product off the menu.',t:function(){return chipEl('remGGG');},done:function(){return hasCh('ggg');}},
+  {tag:'With scenarios',text:'Every change is listed here. Undo any of them, or go back to real data in one click.',t:function(){return $('scnbar');}}
+];
+function place(){
+  var el=tour.el;if(!el||coach.hidden)return;
+  var r=el.getBoundingClientRect(),cw=coach.offsetWidth,ch=coach.offsetHeight,st=TOUR[tour.i]||{};
+  var below=st.pos==='below'||r.top<window.innerHeight*0.3;
+  var ax=r.left+Math.min(r.width/2,130);
+  var x=Math.max(8,Math.min(ax-cw/2,window.innerWidth-cw-8));
+  var y=below?r.bottom+16:r.top-ch-16;
+  y=Math.max(8,Math.min(y,window.innerHeight-ch-8));
+  coach.style.left=x+'px';coach.style.top=y+'px';coach.classList.toggle('below',below);
+  coach.querySelector('i').style.left=Math.max(14,Math.min(ax-x-7,cw-28))+'px';
+}
+function tourSync(){
+  if(tour.el){tour.el.classList.remove('tour-target');tour.el=null;}
+  document.body.classList.toggle('touring',tour.on);
+  if(!tour.on||S.busy){coach.hidden=true;return;}
+  while(tour.i<TOUR.length&&TOUR[tour.i].done&&TOUR[tour.i].done())tour.i++;
+  if(tour.i>=TOUR.length){tour.on=false;document.body.classList.remove('touring');coach.hidden=true;showCard('end');return;}
+  var st=TOUR[tour.i],el=st.t(),last=tour.i===TOUR.length-1;
+  if(!el){coach.hidden=true;return;}
+  tour.el=el;el.classList.add('tour-target');
+  coach.innerHTML='<div class="tag">'+st.tag+' · step '+(tour.i+1)+' of '+TOUR.length+'</div>'+(st.done?'<div class="click">Click me!</div>':'')+'<p>'+st.text+'</p><div class="row"><button class="skip" data-t="skip">Skip tour</button>'+(st.done?'':'<button class="next" data-t="next">'+(last?'Finish':'Next')+'</button>')+'</div><i></i>';
+  coach.hidden=false;
+  if(scroller.contains(el))el.scrollIntoView({block:'center'});
+  place();
+  setTimeout(function(){if(tour.el===el){if(scroller.contains(el))el.scrollIntoView({block:'center'});place();}},450);
+}
+function showCard(kind){
+  var end=kind==='end';
+  tcard.innerHTML='<div><h2>'+(end?'That is the whole idea':'Take the one-minute tour')+'</h2><p>'+(end?'Scenarios turn a refusal into a safe what-if, and your real tables never changed. Keep going on your own: compare with real data, save the scenario, or undo a change.':'First you will see what Genie does today when you ask it to change data. Then you will ask the same thing with scenarios. Just follow the blue bubble.')+'</p><div class="row"><button class="btn pri" data-t="'+(end?'explore':'start')+'">'+(end?'Keep exploring':'Start the tour')+'</button><button class="btn" data-t="'+(end?'start':'explore')+'">'+(end?'Replay the tour':'Explore on my own')+'</button></div></div>';
+  tcard.hidden=false;
+}
+function tourStart(){tcard.hidden=true;tour.on=true;tour.i=0;S.mode='today';newChat(false);}
+function tourClick(e){
+  var b=e.target.closest('button[data-t]');if(!b)return;var a=b.getAttribute('data-t');
+  if(a==='start')tourStart();
+  else if(a==='explore')tcard.hidden=true;
+  else if(a==='skip'){tour.on=false;tourSync();}
+  else if(a==='next'){tour.i++;tourSync();}
+}
+coach.addEventListener('click',tourClick);tcard.addEventListener('click',tourClick);
+$('tourBtn').onclick=function(){if(!S.busy)tourStart();};
+scroller.addEventListener('scroll',place);window.addEventListener('resize',place);
+
+fresh(false);showEmpty();renderAll();showCard('welcome');
 })();
 </script>
 </body>
